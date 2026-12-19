@@ -54,9 +54,9 @@ try:
             prediction = float(model.predict(padded, verbose=0)[0][0])
 
             if prediction >= 0.5:
-                st.success("Prediction: REAL NEWS")
-            else:
-                st.error("Prediction: FAKE NEWS")
+    st.error("Prediction: FAKE NEWS")
+else:
+    st.success("Prediction: REAL NEWS")
 
             st.write(f"Model confidence: {max(prediction, 1-prediction)*100:.2f}%")
 
