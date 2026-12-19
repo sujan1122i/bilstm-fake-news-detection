@@ -53,13 +53,12 @@ try:
             )
             prediction = float(model.predict(padded, verbose=0)[0][0])
 
-                        if prediction >= 0.5:
-                           st.error("Prediction: FAKE NEWS")
-                        else:
-                           st.success("Prediction: REAL NEWS")
+            if prediction >= 0.5:
+                st.error("Prediction: FAKE NEWS")
+            else:
+                st.success("Prediction: REAL NEWS")
 
             st.write(f"Model confidence: {max(prediction, 1-prediction)*100:.2f}%")
-
             st.caption("This is an AI-based prediction, not a guarantee of factual accuracy.")
 
 except Exception as e:
