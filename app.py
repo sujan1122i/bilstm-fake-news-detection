@@ -1,4 +1,3 @@
-
 import streamlit as st
 import tensorflow as tf
 import pickle
@@ -8,7 +7,6 @@ import numpy as np
 from pathlib import Path
 from tensorflow.keras.preprocessing.sequence import pad_sequences
 
-# Page configuration
 st.set_page_config(
     page_title="Fake News Detection",
     page_icon="📰",
@@ -18,18 +16,11 @@ st.set_page_config(
 st.title("📰 Fake News Detection")
 st.write("BiLSTM-based news classification system")
 
-# Model configuration
 MODEL_ID = "1OXbghQYnLtcVG1zoBWZHOl14GTEYYvws"
-MODEL_PATH = "bilstm_model.keras"
+MODEL_PATH = "bilstm_model_latest.keras"
 TOKENIZER_PATH = "tokenizer.pkl"
-
 MAX_LEN = 300
 
-# Training label mapping:
-# 0 = FAKE
-# 1 = REAL
-
-# Text preprocessing
 def clean_text(text):
     text = str(text).lower()
     text = re.sub(r"http\S+|www\S+", "", text)
@@ -37,7 +28,6 @@ def clean_text(text):
     text = re.sub(r"\s+", " ", text)
     return text.strip()
 
-# Load model and tokenizer
 @st.cache_resource
 def load_model_and_tokenizer():
     if not Path(MODEL_PATH).exists():
@@ -47,15 +37,10 @@ def load_model_and_tokenizer():
             quiet=False
         )
         if not result:
-            raise RuntimeError("Model download failed. Check Google Drive sharing permissions.")
-
-    if not Path(MODEL_PATH).exists():
-        raise FileNotFoundError("BiLSTM model file not found.")
+            raise RuntimeError("Model download failed.")
 
     if not Path(TOKENIZER_PATH).exists():
-        raise FileNotFoundError(
-            "tokenizer.pkl not found. Please check your GitHub repository."
-        )
+        raise FileNotFoundError("tokenizer.pkl not found.")
 
     model = tf.keras.models.load_model(MODEL_PATH)
 
@@ -64,7 +49,6 @@ def load_model_and_tokenizer():
 
     return model, tokenizer
 
-# News prediction
 def predict_news(model, tokenizer, text):
     cleaned_text = clean_text(text)
 
@@ -84,14 +68,11 @@ def predict_news(model, tokenizer, text):
         model.predict(padded_sequence, verbose=0)
     ).reshape(-1)
 
-    # Sigmoid output:
-    # 0 = FAKE
-    # 1 = REAL
     if len(prediction) == 1:
         score = float(prediction[0])
 
         if not 0 <= score <= 1:
-            raise ValueError("Invalid sigmoid output. Check model architecture.")
+            raise ValueError("Invalid sigmoid output.")
 
         if score >= 0.5:
             label = "REAL"
@@ -100,22 +81,17 @@ def predict_news(model, tokenizer, text):
             label = "FAKE"
             confidence = 1 - score
 
-    # Two-class softmax output
     elif len(prediction) == 2:
         index = int(np.argmax(prediction))
-
         class_names = ["FAKE", "REAL"]
         label = class_names[index]
         confidence = float(prediction[index])
 
     else:
-        raise ValueError(
-            "Unexpected model output. Check the BiLSTM output layer."
-        )
+        raise ValueError("Unexpected model output.")
 
     return label, confidence, prediction
 
-# Main application
 try:
     model, tokenizer = load_model_and_tokenizer()
 
