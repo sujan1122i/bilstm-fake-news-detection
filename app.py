@@ -19,20 +19,15 @@ st.title("📰 Fake News Detection")
 st.write("BiLSTM-based news classification system")
 
 # Model configuration
-MODEL_ID = "1k4KXrD2BL-E-02MwirpaTJoDh2nJ8fQy"
+MODEL_ID = "1OXbghQYnLtcVG1zoBWZHOl14GTEYYvws"
 MODEL_PATH = "bilstm_model.keras"
 TOKENIZER_PATH = "tokenizer.pkl"
 
 MAX_LEN = 300
 
-# IMPORTANT:
-# Confirm this mapping with your Google Colab training labels.
-# If FAKE = 1 and REAL = 0, keep FAKE.
-BINARY_LABEL_FOR_1 = "FAKE"
-
-# For a two-class softmax model, set the actual class order.
-CLASS_NAMES = ["REAL", "FAKE"]
-
+# Training label mapping:
+# 0 = FAKE
+# 1 = REAL
 
 # Text preprocessing
 def clean_text(text):
@@ -42,17 +37,17 @@ def clean_text(text):
     text = re.sub(r"\s+", " ", text)
     return text.strip()
 
-
 # Load model and tokenizer
 @st.cache_resource
 def load_model_and_tokenizer():
-
     if not Path(MODEL_PATH).exists():
-        gdown.download(
+        result = gdown.download(
             id=MODEL_ID,
             output=MODEL_PATH,
             quiet=False
         )
+        if not result:
+            raise RuntimeError("Model download failed. Check Google Drive sharing permissions.")
 
     if not Path(MODEL_PATH).exists():
         raise FileNotFoundError("BiLSTM model file not found.")
@@ -69,10 +64,8 @@ def load_model_and_tokenizer():
 
     return model, tokenizer
 
-
 # News prediction
 def predict_news(model, tokenizer, text):
-
     cleaned_text = clean_text(text)
 
     if not cleaned_text:
@@ -91,35 +84,28 @@ def predict_news(model, tokenizer, text):
         model.predict(padded_sequence, verbose=0)
     ).reshape(-1)
 
-    # Binary classification (Sigmoid)
+    # Sigmoid output:
+    # 0 = FAKE
+    # 1 = REAL
     if len(prediction) == 1:
-
         score = float(prediction[0])
 
         if not 0 <= score <= 1:
-            raise ValueError(
-                "Invalid sigmoid output. Check your model architecture."
-            )
+            raise ValueError("Invalid sigmoid output. Check model architecture.")
 
-        if BINARY_LABEL_FOR_1 == "FAKE":
-            label = "FAKE" if score >= 0.5 else "REAL"
+        if score >= 0.5:
+            label = "REAL"
+            confidence = score
         else:
-            label = "REAL" if score >= 0.5 else "FAKE"
+            label = "FAKE"
+            confidence = 1 - score
 
-        confidence = score if (
-            (label == "FAKE" and BINARY_LABEL_FOR_1 == "FAKE")
-            or (label == "REAL" and BINARY_LABEL_FOR_1 == "REAL")
-        ) else 1 - score
-
-    # Two-class classification (Softmax)
+    # Two-class softmax output
     elif len(prediction) == 2:
-
         index = int(np.argmax(prediction))
 
-        if len(CLASS_NAMES) != 2:
-            raise ValueError("CLASS_NAMES must contain two labels.")
-
-        label = CLASS_NAMES[index]
+        class_names = ["FAKE", "REAL"]
+        label = class_names[index]
         confidence = float(prediction[index])
 
     else:
@@ -129,10 +115,8 @@ def predict_news(model, tokenizer, text):
 
     return label, confidence, prediction
 
-
 # Main application
 try:
-
     model, tokenizer = load_model_and_tokenizer()
 
     st.success("BiLSTM model loaded successfully!")
@@ -147,17 +131,12 @@ try:
     )
 
     if st.button("Detect News", use_container_width=True):
-
         if not title.strip() and not article.strip():
-
             st.warning("Please enter a headline or news article.")
-
         else:
-
             combined_text = title + " " + article
 
             with st.spinner("Analyzing news article..."):
-
                 label, confidence, raw_output = predict_news(
                     model,
                     tokenizer,
@@ -165,15 +144,11 @@ try:
                 )
 
             st.divider()
-
             st.subheader("Detection Result")
 
             if label == "FAKE":
-
                 st.error("🚨 Prediction: FAKE NEWS")
-
-            elif label == "REAL":
-
+            else:
                 st.success("✅ Prediction: REAL NEWS")
 
             st.metric(
@@ -189,7 +164,5 @@ try:
             )
 
 except Exception as e:
-
     st.error("Unable to load the model or make a prediction.")
-
     st.exception(e)
